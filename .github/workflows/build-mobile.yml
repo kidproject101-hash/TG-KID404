@@ -12,6 +12,9 @@ on:
       - 'capacitor.config.json'
       - '.github/workflows/build-mobile.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     name: Build Android APK
@@ -118,3 +121,35 @@ jobs:
         with:
           name: tg-kid-ios-unsigned-ipa
           path: ios/tg-kid-ios-unsigned.ipa
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tg-kid-android-debug-apk
+          path: release-assets
+
+      - name: Download iOS IPA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tg-kid-ios-unsigned-ipa
+          path: release-assets
+
+      - name: Publish Release with APK & IPA
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: TG-KID Mobile (Latest Build)
+          body: |
+            Automated mobile build from commit `${{ github.sha }}`.
+
+            - **Android**: Download `app-debug.apk` and install directly.
+            - **iOS**: Download `tg-kid-ios-unsigned.ipa` and sideload with AltStore, Sideloadly, or TrollStore.
+          files: |
+            release-assets/app-debug.apk
+            release-assets/tg-kid-ios-unsigned.ipa
+          make_latest: true
