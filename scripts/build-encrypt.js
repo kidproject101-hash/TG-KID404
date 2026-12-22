@@ -137,6 +137,7 @@ function buildEncryptedFolder() {
     productName: pkg.productName || 'TG-KID',
     version: pkg.version,
     description: pkg.description,
+    author: pkg.author || 'TG-KID',
     main: 'main.js',
     scripts: {
       start: 'electron .',
@@ -147,12 +148,14 @@ function buildEncryptedFolder() {
       telegram: pkg.dependencies.telegram
     },
     devDependencies: {
-      electron: pkg.devDependencies.electron,
+      electron: '33.4.11',
       'electron-builder': pkg.devDependencies['electron-builder']
     },
     build: {
       appId: 'com.tgkid.app',
       productName: 'TG-KID',
+      electronVersion: '33.4.11',
+      npmRebuild: false,
       asar: true,
       files: [
         'main.js',
@@ -164,7 +167,8 @@ function buildEncryptedFolder() {
         'package.json'
       ],
       win: {
-        target: ['nsis', 'portable']
+        target: ['nsis', 'portable'],
+        signAndEditExecutable: false
       },
       mac: {
         target: 'dmg'
