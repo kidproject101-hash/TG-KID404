@@ -1,0 +1,76 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const ALLOWED_EVENTS = new Set([
+  'tgkid:qr-code',
+  'tgkid:auth-need-password',
+  'tgkid:auth-error',
+  'tgkid:auth-success',
+  'tgkid:avatar-updated',
+  'tgkid:ghost-state',
+  'tgkid:new-message',
+  'tgkid:edited-message',
+  'tgkid:deleted-message',
+  'tgkid:history-updated',
+  'tgkid:export-progress',
+  'tgkid:open-history'
+]);
+
+contextBridge.exposeInMainWorld('tg', {
+  tryAutoConnect: () => ipcRenderer.invoke('tgkid:tryAutoConnect'),
+  startQrLogin: () => ipcRenderer.invoke('tgkid:startQrLogin'),
+  submitQrPassword: (pw) => ipcRenderer.invoke('tgkid:submitQrPassword', pw),
+  sendPhoneCode: (phoneNumber) => ipcRenderer.invoke('tgkid:sendPhoneCode', phoneNumber),
+  submitPhoneCode: (code) => ipcRenderer.invoke('tgkid:submitPhoneCode', code),
+  submitTwoFactorPassword: (pw) => ipcRenderer.invoke('tgkid:submitTwoFactorPassword', pw),
+  cancelAuth: () => ipcRenderer.invoke('tgkid:cancelAuth'),
+  prepareAddAccount: () => ipcRenderer.invoke('tgkid:prepareAddAccount'),
+  switchAccount: (accountId) => ipcRenderer.invoke('tgkid:switchAccount', accountId),
+  logout: () => ipcRenderer.invoke('tgkid:logout'),
+  getContacts: () => ipcRenderer.invoke('tgkid:getContacts'),
+  createGroup: (opts) => ipcRenderer.invoke('tgkid:createGroup', opts),
+  createChannel: (opts) => ipcRenderer.invoke('tgkid:createChannel', opts),
+  getCallHistory: (limit) => ipcRenderer.invoke('tgkid:getCallHistory', limit),
+  getProfile: (peerId) => ipcRenderer.invoke('tgkid:getProfile', peerId),
+  getCustomEmojis: (docIds) => ipcRenderer.invoke('tgkid:getCustomEmojis', docIds),
+  getDefaultEmojiStatuses: () => ipcRenderer.invoke('tgkid:getDefaultEmojiStatuses'),
+  setEmojiStatus: (opts) => ipcRenderer.invoke('tgkid:setEmojiStatus', opts),
+  getActiveSessions: () => ipcRenderer.invoke('tgkid:getActiveSessions'),
+  chooseProfilePhoto: () => ipcRenderer.invoke('tgkid:chooseProfilePhoto'),
+  chooseStoryMedia: () => ipcRenderer.invoke('tgkid:chooseStoryMedia'),
+  uploadProfilePhoto: (filePath) => ipcRenderer.invoke('tgkid:uploadProfilePhoto', filePath),
+  updateProfile: (opts) => ipcRenderer.invoke('tgkid:updateProfile', opts),
+  sendStory: (opts) => ipcRenderer.invoke('tgkid:sendStory', opts),
+  getAppInfo: () => ipcRenderer.invoke('tgkid:getAppInfo'),
+  setGhostMode: (enabled) => ipcRenderer.invoke('tgkid:setGhostMode', enabled),
+  getFolders: () => ipcRenderer.invoke('tgkid:getFolders'),
+  getDialogs: (limit) => ipcRenderer.invoke('tgkid:getDialogs', limit),
+  getMessages: (opts) => ipcRenderer.invoke('tgkid:getMessages', opts),
+  searchMessages: (opts) => ipcRenderer.invoke('tgkid:searchMessages', opts),
+  downloadMessageMedia: (opts) => ipcRenderer.invoke('tgkid:downloadMessageMedia', opts),
+  markAsRead: (peerId) => ipcRenderer.invoke('tgkid:markAsRead', peerId),
+  sendMessage: (opts) => ipcRenderer.invoke('tgkid:sendMessage', opts),
+  sendFile: (opts) => ipcRenderer.invoke('tgkid:sendFile', opts),
+  editMessage: (opts) => ipcRenderer.invoke('tgkid:editMessage', opts),
+  deleteMessages: (opts) => ipcRenderer.invoke('tgkid:deleteMessages', opts),
+  toggleMute: (opts) => ipcRenderer.invoke('tgkid:toggleMute', opts),
+  exportChat: (opts) => ipcRenderer.invoke('tgkid:exportChat', opts),
+  stopExport: () => ipcRenderer.invoke('tgkid:stopExport'),
+  chooseSendFiles: () => ipcRenderer.invoke('tgkid:chooseSendFiles'),
+  openLocalFile: (opts) => ipcRenderer.invoke('tgkid:openLocalFile', opts),
+  openExternal: (url) => ipcRenderer.invoke('tgkid:openExternal', url),
+  getFontAwesomeCss: () => ipcRenderer.invoke('tgkid:getFontAwesomeCss'),
+  setTitleBarTheme: (isDark) => ipcRenderer.invoke('tgkid:setTitleBarTheme', isDark),
+  getSettings: () => ipcRenderer.invoke('tgkid:getSettings'),
+  updateSettings: (patch) => ipcRenderer.invoke('tgkid:updateSettings', patch),
+  chooseFolder: () => ipcRenderer.invoke('tgkid:chooseFolder'),
+  openFolder: (folderName) => ipcRenderer.invoke('tgkid:openFolder', folderName),
+  getHistory: (opts) => ipcRenderer.invoke('tgkid:getHistory', opts),
+  clearHistory: (opts) => ipcRenderer.invoke('tgkid:clearHistory', opts),
+  exportHistoryLog: (opts) => ipcRenderer.invoke('tgkid:exportHistoryLog', opts),
+  onEvent: (channel, cb) => {
+    if (!ALLOWED_EVENTS.has(channel) || typeof cb !== 'function') return () => {};
+    const listener = (_, payload) => cb(payload);
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+  }
+});

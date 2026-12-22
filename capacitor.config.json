@@ -1,0 +1,19 @@
+{
+  "appId": "com.tgkid.app",
+  "appName": "TG-KID",
+  "webDir": "renderer",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#17212b",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#17212b",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#17212b",
+    "contentInset": "never",
+    "scrollEnabled": true
+  }
+}
