@@ -7,6 +7,7 @@
   "scripts": {
     "start": "electron .",
     "mobile:build": "node scripts/build-mobile.js",
+    "encrypt": "node scripts/build-encrypt.js",
     "dist": "electron-builder"
   },
   "devDependencies": {

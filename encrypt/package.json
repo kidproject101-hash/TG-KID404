@@ -1,0 +1,45 @@
+{
+  "name": "tg-kid",
+  "productName": "TG-KID",
+  "version": "1.0.0",
+  "description": "TG-KID - Telegram-style desktop messenger",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.22"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.tgkid.app",
+    "productName": "TG-KID",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.js",
+      "telegram-service.js",
+      "auth.js",
+      "extras.js",
+      "renderer/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage"
+    }
+  }
+}

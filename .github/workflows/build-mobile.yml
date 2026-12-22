@@ -1,4 +1,4 @@
-name: Build TG-KID Mobile (APK & IPA)
+name: Build TG-KID Encrypted (EXE, APK & IPA)
 
 on:
   workflow_dispatch:
@@ -6,9 +6,10 @@ on:
     branches:
       - main
     paths:
+      - 'encrypt/**'
       - 'renderer/**'
       - 'mobile-src/**'
-      - 'scripts/build-mobile.js'
+      - 'scripts/**'
       - 'capacitor.config.json'
       - '.github/workflows/build-mobile.yml'
 
@@ -16,6 +17,34 @@ permissions:
   contents: write
 
 jobs:
+  build-windows-exe:
+    name: Build Windows EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies in encrypt/
+        working-directory: encrypt
+        run: npm install
+
+      - name: Build Windows EXE (NSIS + Portable)
+        working-directory: encrypt
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win nsis portable --publish never
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tg-kid-windows-exe
+          path: encrypt/dist/*.exe
+
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
@@ -34,7 +63,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build Browser MTProto Bundle
+      - name: Build Browser MTProto Bundle (with optional secrets)
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
           TG_API_ID: ${{ secrets.TG_API_ID }}
@@ -42,15 +71,19 @@ jobs:
         run: |
           npm install --no-save esbuild buffer sha.js path-browserify telegram big-integer qrcode
           node scripts/build-mobile.js --inject-env
+          cp renderer/mobile-adapter.js encrypt/renderer/mobile-adapter.js
 
       - name: Install Capacitor CLI & Android platform
+        working-directory: encrypt
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: |
           npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap add android || true
           npx cap sync android
 
       - name: Build Debug APK
-        working-directory: android
+        working-directory: encrypt/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -59,7 +92,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tg-kid-android-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: encrypt/android/app/build/outputs/apk/debug/app-debug.apk
 
   build-ios:
     name: Build iOS IPA (Unsigned)
@@ -73,7 +106,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Build Browser MTProto Bundle
+      - name: Build Browser MTProto Bundle (with optional secrets)
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
           TG_API_ID: ${{ secrets.TG_API_ID }}
@@ -81,15 +114,19 @@ jobs:
         run: |
           npm install --no-save esbuild buffer sha.js path-browserify telegram big-integer qrcode
           node scripts/build-mobile.js --inject-env
+          cp renderer/mobile-adapter.js encrypt/renderer/mobile-adapter.js
 
       - name: Install Capacitor CLI & iOS platform
+        working-directory: encrypt
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: |
           npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           npx cap add ios || true
           npx cap sync ios
 
       - name: Build unsigned iOS app
-        working-directory: ios/App
+        working-directory: encrypt/ios/App
         run: |
           if [ -d "App.xcworkspace" ]; then
             xcodebuild -workspace App.xcworkspace \
@@ -110,7 +147,7 @@ jobs:
           fi
 
       - name: Package unsigned IPA
-        working-directory: ios/App/build/Build/Products/Release-iphoneos
+        working-directory: encrypt/ios/App/build/Build/Products/Release-iphoneos
         run: |
           mkdir -p Payload
           cp -r App.app Payload/
@@ -120,13 +157,19 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tg-kid-ios-unsigned-ipa
-          path: ios/tg-kid-ios-unsigned.ipa
+          path: encrypt/ios/tg-kid-ios-unsigned.ipa
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-android, build-ios]
+    needs: [build-windows-exe, build-android, build-ios]
     runs-on: ubuntu-latest
     steps:
+      - name: Download Windows EXE artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tg-kid-windows-exe
+          path: release-assets
+
       - name: Download Android APK artifact
         uses: actions/download-artifact@v4
         with:
@@ -139,17 +182,19 @@ jobs:
           name: tg-kid-ios-unsigned-ipa
           path: release-assets
 
-      - name: Publish Release with APK & IPA
+      - name: Publish Release with EXE, APK & IPA
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: TG-KID Mobile (Latest Build)
+          name: TG-KID Encrypted Build (EXE, APK & IPA)
           body: |
-            Automated mobile build from commit `${{ github.sha }}`.
+            Automated build from the encrypted `encrypt/` folder (commit `${{ github.sha }}`).
 
+            - **Windows**: Download the `.exe` installer or portable `.exe`.
             - **Android**: Download `app-debug.apk` and install directly.
             - **iOS**: Download `tg-kid-ios-unsigned.ipa` and sideload with AltStore, Sideloadly, or TrollStore.
           files: |
+            release-assets/*.exe
             release-assets/app-debug.apk
             release-assets/tg-kid-ios-unsigned.ipa
           make_latest: true
