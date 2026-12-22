@@ -379,10 +379,60 @@
     if (lbl) lbl.textContent = text || 'Generating QR code...';
   }
 
+  function openMobileApiSetupModal() {
+    if (!tg.isMobileBridge || typeof tg.setApiCredentials !== 'function') return;
+    const root = $('modal-root');
+    root.innerHTML = `
+      <div class="modal-backdrop" id="mapi-backdrop">
+        <div class="modal-card">
+          <div class="modal-head"><h3>${faIcon('key')} One-Time Setup</h3></div>
+          <p class="auth-hint" style="margin-bottom:10px">Enter your Telegram API ID and API Hash from <b>my.telegram.org</b> once on this device to connect directly via MTProto.</p>
+          <label class="field">
+            <span>API ID</span>
+            <input id="mapi-id" type="text" inputmode="numeric" placeholder="e.g. 12345678" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>API Hash</span>
+            <input id="mapi-hash" type="password" placeholder="32-character hex hash" autocomplete="off">
+          </label>
+          <div id="mapi-err" class="login-error hidden"></div>
+          <div class="modal-actions">
+            <button type="button" class="m-btn" id="mapi-cancel">Cancel</button>
+            <button type="button" class="m-btn accent" id="mapi-save">Save &amp; Connect</button>
+          </div>
+        </div>
+      </div>
+    `;
+    $('mapi-cancel').onclick = () => { root.innerHTML = ''; };
+    $('mapi-backdrop').onclick = (e) => { if (e.target.id === 'mapi-backdrop') root.innerHTML = ''; };
+    $('mapi-save').onclick = () => {
+      const res = tg.setApiCredentials({
+        apiId: $('mapi-id').value,
+        apiHash: $('mapi-hash').value
+      });
+      if (res && res.ok) {
+        state.hasApiCredentials = true;
+        root.innerHTML = '';
+        showLoginError('');
+        startQrFlow();
+      } else {
+        const el = $('mapi-err');
+        el.textContent = (res && res.error) || 'Invalid credentials.';
+        el.classList.remove('hidden');
+      }
+    };
+    $('mapi-id').focus();
+  }
+
   async function startQrFlow() {
     if (!state.hasApiCredentials) {
-      resetQrPlaceholder('Configure TG_API_ID & TG_API_HASH in .env');
-      showLoginError('Missing TG_API_ID / TG_API_HASH. Copy .env.example to .env, add your Telegram API credentials, and restart TG-KID.');
+      if (tg.isMobileBridge) {
+        resetQrPlaceholder('Tap "Refresh QR Code" to enter API ID & Hash once');
+        showLoginError('First-time mobile setup: tap Refresh QR Code (or add TG_API_ID / TG_API_HASH in GitHub Secrets).');
+      } else {
+        resetQrPlaceholder('Configure TG_API_ID & TG_API_HASH in .env');
+        showLoginError('Missing TG_API_ID / TG_API_HASH. Copy .env.example to .env, add your Telegram API credentials, and restart TG-KID.');
+      }
       return;
     }
     showLoginError('');
@@ -2964,11 +3014,21 @@
       btn.onclick = () => switchAuthTab(btn.dataset.authTab);
     });
 
-    $('btn-start-qr').onclick = () => startQrFlow();
+    $('btn-start-qr').onclick = () => {
+      if (!state.hasApiCredentials && tg.isMobileBridge) {
+        openMobileApiSetupModal();
+        return;
+      }
+      startQrFlow();
+    };
 
     const requestPhoneCode = async (isResend = false) => {
       if (!state.hasApiCredentials) {
-        showLoginError('Missing TG_API_ID / TG_API_HASH. Copy .env.example to .env, add your Telegram API credentials, and restart TG-KID.');
+        if (tg.isMobileBridge) {
+          openMobileApiSetupModal();
+        } else {
+          showLoginError('Missing TG_API_ID / TG_API_HASH. Copy .env.example to .env, add your Telegram API credentials, and restart TG-KID.');
+        }
         return;
       }
       const phone = isResend ? state.pendingPhoneNumber : buildFullPhoneNumber();

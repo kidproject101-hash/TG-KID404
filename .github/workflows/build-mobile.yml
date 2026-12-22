@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - 'renderer/**'
+      - 'mobile-src/**'
+      - 'scripts/build-mobile.js'
       - 'capacitor.config.json'
       - '.github/workflows/build-mobile.yml'
 
@@ -28,6 +30,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Build Browser MTProto Bundle
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          npm install --no-save esbuild buffer sha.js path-browserify telegram big-integer qrcode
+          node scripts/build-mobile.js --inject-env
 
       - name: Install Capacitor CLI & Android platform
         run: |
@@ -58,6 +69,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+
+      - name: Build Browser MTProto Bundle
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          npm install --no-save esbuild buffer sha.js path-browserify telegram big-integer qrcode
+          node scripts/build-mobile.js --inject-env
 
       - name: Install Capacitor CLI & iOS platform
         run: |
