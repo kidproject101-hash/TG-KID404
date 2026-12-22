@@ -1,6 +1,37 @@
 (() => {
+  const showFatalStartupError = (msg) => {
+    try {
+      const ls = document.getElementById('login-screen');
+      const app = document.getElementById('app-shell');
+      const err = document.getElementById('login-error');
+      if (app) app.classList.add('hidden');
+      if (ls) ls.classList.remove('hidden');
+      if (err) {
+        err.textContent = String(msg || 'Startup error');
+        err.classList.remove('hidden');
+      }
+    } catch {}
+  };
+
+  window.addEventListener('error', (ev) => {
+    if (window.tg && window.tg.isMobileBridge) {
+      showFatalStartupError(`Startup error: ${(ev && ev.message) || 'Unknown error'}`);
+    }
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    if (window.tg && window.tg.isMobileBridge) {
+      const r = ev && ev.reason;
+      showFatalStartupError(`Error: ${(r && (r.message || r.errorMessage)) || r || 'Promise rejected'}`);
+    }
+  });
+
   const tg = window.tg;
-  if (!tg) return;
+  if (!tg) {
+    showFatalStartupError(
+      window.__TGKID_BRIDGE_ERROR__ || 'Telegram bridge failed to initialize on this device.'
+    );
+    return;
+  }
 
   const AVATAR_COLORS = ['#e17076', '#eda86c', '#a695e7', '#7bc862', '#6ec9cb', '#65aadd', '#ee7aae'];
 
@@ -3969,15 +4000,23 @@
   }
 
   async function boot() {
-    applyTheme(state.nightMode);
-    applyUiScale(localStorage.getItem('tgkid_scale') || 100);
-    initFontAwesome();
-    wireUiEvents();
-    const res = await tg.tryAutoConnect();
-    if (res && res.ok && res.state && res.state.authorized) {
-      await enterApp(res.state);
-    } else {
-      showLoginScreen(res && res.state);
+    try { applyTheme(state.nightMode); } catch {}
+    try { applyUiScale(localStorage.getItem('tgkid_scale') || 100); } catch {}
+    try { initFontAwesome(); } catch {}
+    try { wireUiEvents(); } catch (err) {
+      showFatalStartupError(`UI init error: ${(err && err.message) || err}`);
+      return;
+    }
+    try {
+      const res = await tg.tryAutoConnect();
+      if (res && res.ok && res.state && res.state.authorized) {
+        await enterApp(res.state);
+      } else {
+        showLoginScreen(res && res.state);
+      }
+    } catch (err) {
+      showLoginScreen(null);
+      showLoginError(`Connect error: ${(err && err.message) || err}`);
     }
   }
 

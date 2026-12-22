@@ -53,10 +53,14 @@ esbuild.build({
   bundle: true,
   minify: true,
   platform: 'browser',
-  target: ['es2020'],
+  target: ['es2018', 'safari14'],
   outfile: path.join(root, 'renderer', 'mobile-adapter.js'),
   plugins: [aliasPlugin],
+  banner: {
+    js: 'try{if(typeof globalThis!=="undefined"){if(typeof globalThis.global==="undefined")globalThis.global=globalThis;if(typeof globalThis.process==="undefined")globalThis.process={env:{},platform:"browser",version:"v20.0.0",nextTick:function(f){var a=[].slice.call(arguments,1);Promise.resolve().then(function(){f.apply(null,a);});},cwd:function(){return"/";}};}}catch(_e){}'
+  },
   define: {
+    global: 'globalThis',
     __TGKID_BUILD_API_ID__: JSON.stringify(apiId || 0),
     __TGKID_BUILD_API_HASH__: JSON.stringify(apiHash || '')
   }

@@ -14,6 +14,7 @@ if (typeof globalThis.process === 'undefined') {
 if (typeof globalThis.global === 'undefined') globalThis.global = globalThis;
 
 if (typeof window !== 'undefined' && !window.tg) {
+  try {
   const bigInt = require('big-integer');
   const QRCode = require('qrcode');
   const { TelegramClient, Api, sessions, password: tgPassword, utils: tgUtils } = require('telegram');
@@ -1119,4 +1120,7 @@ if (typeof window !== 'undefined' && !window.tg) {
       };
     }
   };
+  } catch (bridgeErr) {
+    window.__TGKID_BRIDGE_ERROR__ = String((bridgeErr && (bridgeErr.message || bridgeErr.stack)) || bridgeErr);
+  }
 }

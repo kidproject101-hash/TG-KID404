@@ -101,7 +101,7 @@ function buildEncryptedFolder() {
   for (const rel of browserFiles) {
     const src = path.join(root, rel);
     if (!fs.existsSync(src)) continue;
-    const min = minifyJs(src, 'browser', ['es2020']);
+    const min = minifyJs(src, 'browser', ['es2018', 'safari14']);
     const dest = path.join(outDir, rel);
     ensureDir(path.dirname(dest));
     fs.writeFileSync(dest, min, 'utf8');
