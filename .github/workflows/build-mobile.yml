@@ -13,6 +13,10 @@ on:
       - 'capacitor.config.json'
       - '.github/workflows/build-mobile.yml'
 
+concurrency:
+  group: build-tg-kid-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -63,7 +67,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build Browser MTProto Bundle (with optional secrets)
+      - name: Build Browser MTProto Bundle & Mobile HTML
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
           TG_API_ID: ${{ secrets.TG_API_ID }}
@@ -72,6 +76,7 @@ jobs:
           npm install --no-save esbuild buffer sha.js path-browserify telegram big-integer qrcode
           node scripts/build-mobile.js --inject-env
           cp renderer/mobile-adapter.js encrypt/renderer/mobile-adapter.js
+          node -e "const fs=require('fs'); const p='encrypt/renderer/index.html'; fs.writeFileSync(p, fs.readFileSync(p,'utf8').replace(/<meta http-equiv=\"Content-Security-Policy\"[^>]*>/i,''));"
 
       - name: Install Capacitor CLI & Android platform
         working-directory: encrypt
@@ -94,9 +99,42 @@ jobs:
           name: tg-kid-android-debug-apk
           path: encrypt/android/app/build/outputs/apk/debug/app-debug.apk
 
+  publish-release:
+    name: Publish GitHub Release (EXE & APK)
+    needs: [build-windows-exe, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows EXE artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: tg-kid-windows-exe
+          path: release-assets
+
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tg-kid-android-debug-apk
+          path: release-assets
+
+      - name: Publish Release with EXE & APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: TG-KID Encrypted Build (EXE, APK & IPA)
+          body: |
+            Automated build from the encrypted `encrypt/` folder (commit `${{ github.sha }}`).
+
+            - **Windows**: Download `TG-KID Setup 1.0.0.exe` (installer) or `TG-KID 1.0.0.exe` (portable).
+            - **Android**: Download `app-debug.apk` and install directly.
+            - **iOS**: Download `tg-kid-ios-unsigned.ipa` and sideload with AltStore, Sideloadly, or TrollStore.
+          files: |
+            release-assets/*.exe
+            release-assets/app-debug.apk
+          make_latest: true
+
   build-ios:
     name: Build iOS IPA (Unsigned)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -106,7 +144,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Build Browser MTProto Bundle (with optional secrets)
+      - name: Build Browser MTProto Bundle & Mobile HTML
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
           TG_API_ID: ${{ secrets.TG_API_ID }}
@@ -115,6 +153,7 @@ jobs:
           npm install --no-save esbuild buffer sha.js path-browserify telegram big-integer qrcode
           node scripts/build-mobile.js --inject-env
           cp renderer/mobile-adapter.js encrypt/renderer/mobile-adapter.js
+          node -e "const fs=require('fs'); const p='encrypt/renderer/index.html'; fs.writeFileSync(p, fs.readFileSync(p,'utf8').replace(/<meta http-equiv=\"Content-Security-Policy\"[^>]*>/i,''));"
 
       - name: Install Capacitor CLI & iOS platform
         working-directory: encrypt
@@ -159,42 +198,21 @@ jobs:
           name: tg-kid-ios-unsigned-ipa
           path: encrypt/ios/tg-kid-ios-unsigned.ipa
 
-  publish-release:
-    name: Publish GitHub Release
-    needs: [build-windows-exe, build-android, build-ios]
+  publish-ios-release:
+    name: Attach iOS IPA to GitHub Release
+    needs: [build-ios, publish-release]
     runs-on: ubuntu-latest
     steps:
-      - name: Download Windows EXE artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: tg-kid-windows-exe
-          path: release-assets
-
-      - name: Download Android APK artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: tg-kid-android-debug-apk
-          path: release-assets
-
       - name: Download iOS IPA artifact
         uses: actions/download-artifact@v4
         with:
           name: tg-kid-ios-unsigned-ipa
           path: release-assets
 
-      - name: Publish Release with EXE, APK & IPA
+      - name: Upload iOS IPA to Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: TG-KID Encrypted Build (EXE, APK & IPA)
-          body: |
-            Automated build from the encrypted `encrypt/` folder (commit `${{ github.sha }}`).
-
-            - **Windows**: Download the `.exe` installer or portable `.exe`.
-            - **Android**: Download `app-debug.apk` and install directly.
-            - **iOS**: Download `tg-kid-ios-unsigned.ipa` and sideload with AltStore, Sideloadly, or TrollStore.
           files: |
-            release-assets/*.exe
-            release-assets/app-debug.apk
             release-assets/tg-kid-ios-unsigned.ipa
           make_latest: true
